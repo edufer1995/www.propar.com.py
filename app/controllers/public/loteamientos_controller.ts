@@ -65,11 +65,24 @@ export default class LoteamientosController {
      * completa. Los parámetros de la URL (deep-links del SearchBox del
      * home) se ecoan en `filtros` como estado inicial de esos filtros.
      */
-    const [fracciones, distritos, colores] = await Promise.all([
-      this.servicio.fraccionesFiltradas({}),
-      this.erp.distritos(),
-      LoteColor.query().select('estado', 'color').orderBy('id', 'asc'),
-    ])
+    const colores = await LoteColor.query().select('estado', 'color').orderBy('id', 'asc')
+
+    /**
+     * Si el ERP no responde la página carga igual (mapa sin fracciones)
+     * y el front muestra un aviso, en lugar de un error 500.
+     */
+    let fracciones: Awaited<ReturnType<LoteamientosService['fraccionesFiltradas']>> = []
+    let distritos: Awaited<ReturnType<LotesErpRepository['distritos']>> = []
+    let erpCaido = false
+    try {
+      ;[fracciones, distritos] = await Promise.all([
+        this.servicio.fraccionesFiltradas({}),
+        this.erp.distritos(),
+      ])
+    } catch (error) {
+      logger.error({ err: error }, 'Loteamientos sin datos: el ERP no respondió')
+      erpCaido = true
+    }
 
     return inertia.render('public/loteamientos', {
       fracciones,
@@ -87,6 +100,7 @@ export default class LoteamientosController {
         distrito: filtros.distrito ? String(filtros.distrito) : '',
         fraccion: filtros.fraccion ?? '',
       },
+      erpCaido,
       contadores: {
         fracciones: fracciones.length,
         lotesDisponibles: fracciones.reduce((suma, f) => suma + f.disponibles, 0),

@@ -11,11 +11,16 @@
 |  - buscarFracciones() CON filtros NO se cachea: la combinatoria de
 |    filtros haría crecer el Map sin beneficio real.
 |
+| Si el ERP falla y hay un valor guardado (aunque esté vencido), se
+| devuelve ese valor en lugar del error: la web sigue mostrando los
+| últimos datos conocidos mientras Odoo no responde.
+|
 | Los TTL se pueden inyectar por constructor (los tests usan TTLs de
 | milisegundos). flush() vacía todo el cache.
 |
 */
 
+import logger from '@adonisjs/core/services/logger'
 import LotesErpRepository, {
   type DistritoResumen,
   type FiltroFracciones,
@@ -53,7 +58,19 @@ export default class CachedLotesErpRepository extends LotesErpRepository {
       return entrada.valor as T
     }
 
-    const valor = await producir()
+    let valor: T
+    try {
+      valor = await producir()
+    } catch (error) {
+      if (entrada) {
+        logger.warn(
+          { err: error, clave },
+          'El ERP no respondió: se usan los últimos datos conocidos'
+        )
+        return entrada.valor as T
+      }
+      throw error
+    }
     this.#cache.set(clave, { expira: Date.now() + ttlMs, valor })
     return valor
   }

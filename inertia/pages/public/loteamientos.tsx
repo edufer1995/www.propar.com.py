@@ -73,6 +73,8 @@ type LoteamientosProps = {
   rangosCuota: RangoCuotaOpcion[]
   filtros: FiltrosLoteamientos
   contadores: { fracciones: number; lotesDisponibles: number }
+  /** true si el ERP no respondió: el mapa sale sin fracciones */
+  erpCaido?: boolean
 }
 
 /** Preferencia guardada del panel de búsqueda (visible | oculto). */
@@ -826,6 +828,16 @@ export default function Loteamientos(props: LoteamientosProps) {
   useEffect(() => {
     if (montado && !mapsApiKey) toast(texts.states.errorTitle, 'error')
   }, [montado, mapsApiKey])
+
+  /** ERP caído: el mapa carga, pero sin lotes. */
+  useEffect(() => {
+    if (montado && props.erpCaido) {
+      toast(
+        'No pudimos cargar los lotes en este momento. Vuelve a intentarlo en unos minutos o escríbenos por WhatsApp.',
+        'error'
+      )
+    }
+  }, [montado, props.erpCaido])
 
   return (
     <>
