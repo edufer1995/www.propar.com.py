@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
+import logger from '@adonisjs/core/services/logger'
 import type { HttpContext } from '@adonisjs/core/http'
 
 import Carrusel from '#models/carrusel'
@@ -84,12 +85,17 @@ export default class HomeController {
    * Lotes por distrito: SOLO los distritos elegidos en el admin
    * (lotes_distritos, tantos como haya), en su orden, con los números
    * del ERP. Un tile cuyo distrito no exista en el ERP se omite.
+   * Si el ERP no responde, la portada sale igual, sin esta sección.
    */
   async #distritos() {
-    const [resumen, tiles] = await Promise.all([
-      this.erp.distritos(),
-      LoteDistrito.query().orderBy('id'),
-    ])
+    let resumen: Awaited<ReturnType<LotesErpRepository['distritos']>>
+    try {
+      resumen = await this.erp.distritos()
+    } catch (error) {
+      logger.error({ err: error }, 'Home sin lotes por distrito: el ERP no respondió')
+      return []
+    }
+    const tiles = await LoteDistrito.query().orderBy('id')
 
     const imagenes = await this.layout.urlsDeUploads(tiles.map((t) => t.imagenUploadId))
     const porCodigo = new Map(resumen.map((d) => [d.codigo, d]))

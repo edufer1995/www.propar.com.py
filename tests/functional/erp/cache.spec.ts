@@ -113,4 +113,29 @@ test.group('ERP cache', () => {
     assert.equal(interno.llamadas.distritos, 2)
     assert.equal(interno.llamadas.lotesPorFraccion, 2)
   })
+
+  test('si el ERP falla, devuelve el último valor conocido aunque esté vencido', async ({
+    assert,
+  }) => {
+    const interno = new RepositorioContador()
+    const cacheado = new CachedLotesErpRepository(interno, { cortoMs: 10, largoMs: 10 })
+
+    const primero = await cacheado.distritos()
+    await esperar(20)
+    interno.distritos = async () => {
+      throw new Error('Odoo caído')
+    }
+
+    assert.strictEqual(await cacheado.distritos(), primero)
+  })
+
+  test('si el ERP falla y no hay nada guardado, propaga el error', async ({ assert }) => {
+    const interno = new RepositorioContador()
+    interno.distritos = async () => {
+      throw new Error('Odoo caído')
+    }
+    const cacheado = new CachedLotesErpRepository(interno)
+
+    await assert.rejects(() => cacheado.distritos(), 'Odoo caído')
+  })
 })
